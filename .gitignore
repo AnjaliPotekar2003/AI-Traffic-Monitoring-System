@@ -1,0 +1,41 @@
+# Python / Virtual Environment
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Model weights & exported models (keep source separate from weights)
+models/*.pt
+models/*.onnx
+*.pt
+*.onnx
+
+# Database & runtime logs
+database/*.db
+database/*.db-journal
+database/*.db-wal
+*.log
+
+# Outputs & generated media
+outputs/processed_images/*
+outputs/processed_videos/*
+outputs/reports/*
+outputs/screenshots/*
+!outputs/processed_images/.gitkeep
+!outputs/processed_videos/.gitkeep
+!outputs/reports/.gitkeep
+!outputs/screenshots/.gitkeep
+
+# Datasets (large media files)
+datasets/images/*
+datasets/videos/*
+!datasets/images/.gitkeep
+!datasets/videos/.gitkeep
+
+# IDE / OS
+.vscode/
+.DS_Store
+Thumbs.db
