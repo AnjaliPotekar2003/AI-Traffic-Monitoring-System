@@ -6,6 +6,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+from dashboard.charts import make_category_chart, make_fps_gauge, style_figure
 from database.db_manager import DatabaseManager
 from utils.calibration import PerspectiveCalibrator
 
@@ -15,8 +16,8 @@ def render(db: DatabaseManager, calibrator: PerspectiveCalibrator) -> None:
     st.markdown(
         """
         **ECE Academic Major Project** powered by **YOLO11n**, **ByteTrack**, **OpenCV**, **SQLite**,
-        and **CPU-Optimized PyTorch / ONNX Runtime**. Automatically detects, classifies, tracks,
-        and counts vehicles, estimates traffic density and flow rates, and measures calibrated real-world vehicle speeds.
+        and **ONNX Runtime / PyTorch CPU**. Detects, classifies, tracks, and counts vehicles,
+        monitors lane density and traffic flow, and estimates calibrated speeds.
         """
     )
 
@@ -37,58 +38,81 @@ def render(db: DatabaseManager, calibrator: PerspectiveCalibrator) -> None:
 
     if not calibrator.is_calibrated and avg_spd is None:
         st.info(
-            "Speed estimation is currently uncalibrated. Navigate to **Speed Estimation** "
+            "Speed estimation is currently uncalibrated. Open **⚡ Speed Estimation** "
             "to calibrate camera reference points in metres."
         )
 
     st.divider()
-    left, right = st.columns([1.1, 1.3])
+    left, mid, right = st.columns([1.2, 0.9, 1.3])
 
     with left:
-        st.subheader("Vehicle Category Distribution")
+        st.subheader("Vehicle Category Share")
         cat_dist = overview["category_distribution"]
         if cat_dist:
-            df_cat = pd.DataFrame(
-                {"Category": list(cat_dist.keys()), "Count": list(cat_dist.values())}
+            view_mode = st.radio(
+                "Chart Style",
+                ["Bar", "Donut"],
+                horizontal=True,
+                key="home_cat_style",
+                label_visibility="collapsed",
             )
-            fig = px.bar(
-                df_cat,
-                x="Category",
-                y="Count",
-                color="Category",
-                text_auto=True,
-                title="Counted Vehicles by Category (All Sessions)",
+            fig = make_category_chart(
+                cat_dist,
+                chart_type=view_mode,
+                title="Counted Vehicles (All Sessions)",
             )
-            fig.update_layout(showlegend=False, height=360)
             st.plotly_chart(fig, use_container_width=True)
         else:
             st.warning("No counted vehicle records yet. Process a video or webcam feed to populate analytics.")
 
+    with mid:
+        st.subheader("System Throughput")
+        st.plotly_chart(
+            make_fps_gauge(overview["mean_fps"], title="Mean CPU Speed"),
+            use_container_width=True,
+        )
+        st.caption(f"Total recorded sessions: **{overview['total_sessions']}**")
+
     with right:
-        st.subheader("Recent Processing Sessions")
+        st.subheader("Session Activity Trend")
         if sessions:
-            df_sess = pd.DataFrame(sessions)[
-                [
-                    "session_id",
-                    "created_at",
-                    "source_type",
-                    "video_filename",
-                    "total_detected_vehicles",
-                    "total_counted_vehicles",
-                    "avg_fps",
-                    "processing_duration_sec",
-                ]
-            ]
-            df_sess.columns = [
-                "Session",
-                "Timestamp",
-                "Source",
-                "Filename",
-                "Detected",
-                "Counted",
-                "FPS",
-                "Duration (s)",
-            ]
-            st.dataframe(df_sess.head(10), use_container_width=True, hide_index=True)
+            df_trend = pd.DataFrame(sessions).sort_values("session_id")
+            fig_trend = px.bar(
+                df_trend.tail(10),
+                x="session_id",
+                y=["total_detected_vehicles", "total_counted_vehicles"],
+                barmode="group",
+                title="Detected vs. Counted (Last 10 Sessions)",
+                labels={"session_id": "Session #", "value": "Vehicles", "variable": "Metric"},
+            )
+            st.plotly_chart(style_figure(fig_trend, height=340), use_container_width=True)
         else:
-            st.info("No processing sessions recorded yet. Use Image Detection, Video Detection, or Live Camera Detection.")
+            st.info("No sessions recorded yet.")
+
+    st.subheader("Recent Processing Sessions")
+    if sessions:
+        df_sess = pd.DataFrame(sessions)[
+            [
+                "session_id",
+                "created_at",
+                "source_type",
+                "video_filename",
+                "total_detected_vehicles",
+                "total_counted_vehicles",
+                "avg_fps",
+                "processing_duration_sec",
+            ]
+        ]
+        df_sess.columns = [
+            "Session",
+            "Timestamp",
+            "Source",
+            "Filename",
+            "Detected",
+            "Counted",
+            "FPS",
+            "Duration (s)",
+        ]
+        st.dataframe(df_sess.head(10), use_container_width=True, hide_index=True)
+    else:
+        st.info("Use Image Detection, Video Detection, or Live Camera Detection to create your first session.")

@@ -12,6 +12,7 @@ import plotly.express as px
 import streamlit as st
 
 from config import DATASET_VIDEOS_DIR
+from dashboard.charts import VEHICLE_COLOR_MAP, make_speed_gauge, style_figure
 from database.db_manager import DatabaseManager
 from modules.speed_estimator import UNCALIBRATED_MESSAGE
 from utils.calibration import CalibrationData, PerspectiveCalibrator, validate_calibration_inputs
@@ -182,18 +183,43 @@ def render(db: DatabaseManager, calibrator: PerspectiveCalibrator) -> None:
     per_vehicle["avg_speed_kmh"] = per_vehicle["avg_speed_kmh"].round(2)
     per_vehicle["max_speed_kmh"] = per_vehicle["max_speed_kmh"].round(2)
 
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Average Speed", f"{df_spd['speed_kmh'].mean():.2f} km/h")
-    m2.metric("Maximum Speed", f"{df_spd['speed_kmh'].max():.2f} km/h")
-    m3.metric("Measured Vehicles", len(per_vehicle))
+    avg_val = float(df_spd["speed_kmh"].mean())
+    max_val = float(df_spd["speed_kmh"].max())
 
-    fig = px.bar(
-        per_vehicle,
-        x="track_id",
-        y="avg_speed_kmh",
-        color="class_name",
-        title="Average Estimated Speed per Tracked Vehicle (km/h)",
-        labels={"track_id": "Vehicle ID", "avg_speed_kmh": "Avg Speed (km/h)"},
-    )
-    st.plotly_chart(fig, use_container_width=True)
+    g1, g2, m3 = st.columns([1.0, 1.0, 0.8])
+    with g1:
+        st.plotly_chart(make_speed_gauge(avg_val, title="Average Speed"), use_container_width=True)
+    with g2:
+        st.plotly_chart(make_speed_gauge(max_val, title="Peak Speed"), use_container_width=True)
+    with m3:
+        st.metric("Measured Vehicles", len(per_vehicle))
+        st.metric("Total Samples", len(df_spd))
+
+    c_left, c_right = st.columns(2)
+    with c_left:
+        fig = px.bar(
+            per_vehicle,
+            x="track_id",
+            y="avg_speed_kmh",
+            color="class_name",
+            color_discrete_map=VEHICLE_COLOR_MAP,
+            text_auto=True,
+            title="Average Estimated Speed per Tracked Vehicle (km/h)",
+            labels={"track_id": "Vehicle ID", "avg_speed_kmh": "Avg Speed (km/h)"},
+        )
+        st.plotly_chart(style_figure(fig, height=340), use_container_width=True)
+
+    with c_right:
+        fig_box = px.box(
+            df_spd,
+            x="class_name",
+            y="speed_kmh",
+            color="class_name",
+            color_discrete_map=VEHICLE_COLOR_MAP,
+            points="all",
+            title="Speed Spread by Vehicle Category (km/h)",
+            labels={"class_name": "Category", "speed_kmh": "Speed (km/h)"},
+        )
+        st.plotly_chart(style_figure(fig_box, height=340), use_container_width=True)
+
     st.dataframe(per_vehicle, use_container_width=True, hide_index=True)

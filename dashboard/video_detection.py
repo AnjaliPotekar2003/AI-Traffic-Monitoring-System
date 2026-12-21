@@ -6,9 +6,16 @@ import tempfile
 from pathlib import Path
 
 import pandas as pd
+import plotly.express as px
 import streamlit as st
 
 from config import DATASET_VIDEOS_DIR, SystemConfig
+from dashboard.charts import (
+    DIRECTION_COLOR_MAP,
+    make_category_chart,
+    make_density_timeline,
+    style_figure,
+)
 from database.db_manager import DatabaseManager
 from modules.video_processor import process_video_file
 from utils.calibration import PerspectiveCalibrator
@@ -127,6 +134,46 @@ def render(cfg: SystemConfig, db: DatabaseManager, calibrator: PerspectiveCalibr
 
         if not result.speed_summary["calibrated"]:
             st.warning(result.speed_summary["status_message"])
+
+        # Post-run interactive visual summary
+        st.subheader("Session Visual Summary")
+        v1, v2, v3 = st.columns(3)
+        with v1:
+            st.plotly_chart(
+                make_category_chart(
+                    result.counting_summary["category_counts"],
+                    chart_type="Donut",
+                    title="Counted Categories",
+                ),
+                use_container_width=True,
+            )
+        with v2:
+            df_dir = pd.DataFrame(
+                {
+                    "Direction": ["Incoming", "Outgoing"],
+                    "Count": [
+                        result.counting_summary["incoming_count"],
+                        result.counting_summary["outgoing_count"],
+                    ],
+                }
+            )
+            fig_dir = px.bar(
+                df_dir,
+                x="Direction",
+                y="Count",
+                color="Direction",
+                color_discrete_map=DIRECTION_COLOR_MAP,
+                text_auto=True,
+                title="Directional Crossings",
+            )
+            st.plotly_chart(style_figure(fig_dir, height=340), use_container_width=True)
+        with v3:
+            density_rows = db.get_density_records(result.session_id)
+            if density_rows:
+                st.plotly_chart(
+                    make_density_timeline(density_rows, show_regions=False),
+                    use_container_width=True,
+                )
 
         out_video = result.output_video_path
         if out_video and Path(out_video).exists():
