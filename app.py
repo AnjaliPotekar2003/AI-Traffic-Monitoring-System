@@ -21,6 +21,7 @@ from config import (
 )
 from dashboard import (
     analytics,
+    benchmark_explorer,
     home,
     image_detection,
     reports,
@@ -68,6 +69,7 @@ def _render_sidebar() -> tuple[str, SystemConfig]:
         "🧭 Vehicle Tracking & Counting": "tracking",
         "⚡ Speed Estimation": "speed",
         "📊 Traffic Analytics": "analytics",
+        "🔬 Benchmark & Data Explorer": "explorer",
         "📄 Reports & Export": "reports",
     }
     selected_label = st.sidebar.radio("Navigation", list(pages.keys()))
@@ -191,6 +193,8 @@ def main() -> None:
         speed_analysis.render(db=db, calibrator=calibrator)
     elif page_key == "analytics":
         analytics.render(db=db)
+    elif page_key == "explorer":
+        benchmark_explorer.render(db=db)
     elif page_key == "reports":
         reports.render(db=db)
 
